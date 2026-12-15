@@ -22,7 +22,13 @@ const claimSchema = new mongoose.Schema({
   message: {
     type: String,
     trim: true,
+    maxlength: 2000,
   },
+
+  proof: [{
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+  }],
 
   // Approval status managed by item owner or admin
   status: {

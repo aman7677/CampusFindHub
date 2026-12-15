@@ -4,6 +4,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth.middleware');
+const { uploadImages, handleUploadError } = require('../middleware/upload.middleware');
 const {
   createClaim,
   getMyClaims,
@@ -12,7 +13,7 @@ const {
 } = require('../controllers/claim.controller');
 
 // POST /api/claims      — Submit a new claim on a found item (requires auth)
-router.post('/', protect, createClaim);
+router.post('/', protect, uploadImages, handleUploadError, createClaim);
 
 // GET  /api/claims/my           — Get all claims submitted by current user (requires auth)
 // NOTE: This route MUST be defined before /:id to avoid "my" being treated as an ID

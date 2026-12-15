@@ -4,15 +4,18 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const path = require('path');
 const connectDB = require('./config/db');
 
-// Load environment variables from .env file
-dotenv.config();
+// Always load the server's env file, regardless of the directory from which
+// npm/nodemon was started.
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 // Initialize Express application
 const app = express();
 
-// Connect to MongoDB
+// Connect to MongoDB without terminating the API process when Atlas is
+// unavailable, so nodemon does not enter a crash loop.
 connectDB();
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
@@ -53,6 +56,9 @@ app.use('/api/claims', require('./routes/claim.routes'));
 
 // Community information about lost-item reports
 app.use('/api/insights', require('./routes/insight.routes'));
+app.use('/api/notifications', require('./routes/notification.routes'));
+app.use('/api/dashboard', require('./routes/dashboard.routes'));
+app.use('/api/ai', require('./routes/ai.routes'));
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 

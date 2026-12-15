@@ -7,7 +7,7 @@ import ItemCard from '../components/ItemCard';
 import SearchBar from '../components/SearchBar';
 
 // Available categories matching the backend enum
-const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Other'];
+const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Accessories', 'Personal Belongings', 'Education', 'Other'];
 
 const Home = () => {
   const [items, setItems] = useState([]);
@@ -19,6 +19,9 @@ const Home = () => {
   const [selectedType, setSelectedType] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('');
+  const [location, setLocation] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
 
   // ─── Fetch Items ──────────────────────────────────────────────────────────
   const fetchItems = useCallback(async () => {
@@ -32,16 +35,41 @@ const Home = () => {
       if (selectedCategory) params.category = selectedCategory;
       if (selectedStatus) params.status = selectedStatus;
 
-      const response = await api.get('/items', { params });
-      setItems(response.data);
+      if (location) params.location = location;
+      if (fromDate) params.fromDate = fromDate;
+      if (toDate) params.toDate = toDate;
+      const response = await api.get(search ? '/ai/search' : '/items', { params });
+      setItems(response.data.results || response.data);
       console.log(`📋 Loaded ${response.data.length} items`);
     } catch (err) {
+      // Keep search usable while the AI route/index is unavailable or the
+      // development server has not yet reloaded the new route.
+      if (search) {
+        try {
+          const fallback = await api.get('/items', {
+            params: {
+              search,
+              type: selectedType || undefined,
+              category: selectedCategory || undefined,
+              status: selectedStatus || undefined,
+              location: location || undefined,
+              fromDate: fromDate || undefined,
+              toDate: toDate || undefined,
+            },
+          });
+          setItems(fallback.data);
+          setError('');
+          return;
+        } catch (fallbackError) {
+          console.error('Keyword fallback search error:', fallbackError.message);
+        }
+      }
       setError('Failed to load items. Please try again.');
       console.error('❌ Fetch items error:', err.message);
     } finally {
       setLoading(false);
     }
-  }, [search, selectedType, selectedCategory, selectedStatus]);
+  }, [search, selectedType, selectedCategory, selectedStatus, location, fromDate, toDate]);
 
   // Re-fetch whenever any filter changes
   useEffect(() => {
@@ -56,7 +84,7 @@ const Home = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* ─── Hero Section ───────────────────────────────────────────────────── */}
-      <section className="relative bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 text-white overflow-hidden">
+      <section className="relative bg-[#142B4A] text-white overflow-hidden">
         {/* Background decoration */}
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-0 w-96 h-96 bg-white rounded-full -translate-x-1/2 -translate-y-1/2"></div>
@@ -75,7 +103,7 @@ const Home = () => {
             <h1 className="text-4xl md:text-5xl font-bold mb-4 leading-tight">
               Lost Something on Campus?
               <br />
-              <span className="text-yellow-300">We'll Help You Find It.</span>
+              <span className="text-teal-300">We'll Help You Find It.</span>
             </h1>
 
             <p className="text-blue-100 text-lg mb-8 max-w-xl mx-auto">
@@ -84,7 +112,7 @@ const Home = () => {
 
             {/* Search Bar */}
             <div className="flex justify-center">
-              <SearchBar onSearch={setSearch} placeholder="Search by title or description..." />
+              <SearchBar onSearch={setSearch} placeholder="Try: black wallet near the library yesterday..." />
             </div>
 
             {/* Stats Row */}
@@ -109,7 +137,7 @@ const Home = () => {
       </section>
 
       {/* ─── Filter Row ─────────────────────────────────────────────────────── */}
-      <section className="bg-white border-b border-gray-100 shadow-sm sticky top-16 z-40">
+      <section className="bg-white border-b border-slate-200 shadow-sm sticky top-16 z-40">
         <div className="container-main py-4">
           <div className="flex flex-wrap gap-3 items-center">
             {/* Type Filter */}
@@ -170,14 +198,21 @@ const Home = () => {
               </select>
             </div>
 
+            <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Location" className="text-sm border border-gray-200 rounded-lg px-3 py-1.5 w-36" />
+            <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="text-sm border border-gray-200 rounded-lg px-3 py-1.5" aria-label="From date" />
+            <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} className="text-sm border border-gray-200 rounded-lg px-3 py-1.5" aria-label="To date" />
+
             {/* Active filter count */}
-            {(selectedType || selectedCategory || selectedStatus || search) && (
+            {(selectedType || selectedCategory || selectedStatus || search || location || fromDate || toDate) && (
               <button
                 onClick={() => {
                   setSelectedType('');
                   setSelectedCategory('');
                   setSelectedStatus('');
                   setSearch('');
+                  setLocation('');
+                  setFromDate('');
+                  setToDate('');
                 }}
                 className="ml-auto text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-1"
               >

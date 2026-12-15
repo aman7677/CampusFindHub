@@ -51,8 +51,8 @@ const SearchBar = ({ onSearch, placeholder = 'Search lost & found items...' }) =
         value={inputValue}
         onChange={handleChange}
         placeholder={placeholder}
-        className="w-full pl-12 pr-10 py-3.5 rounded-2xl border border-gray-200 bg-white text-gray-900
-                   placeholder-gray-400 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500
+        className="w-full pl-12 pr-10 py-3.5 rounded-2xl border border-slate-200 bg-white text-slate-900
+                   placeholder-slate-400 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500
                    focus:border-transparent transition-all duration-200"
       />
 

@@ -4,10 +4,29 @@
 const Claim = require('../models/Claim');
 const Item = require('../models/Item');
 const mongoose = require('mongoose');
+const Notification = require('../models/Notification');
+const { assertCloudinaryConfigured, uploadBuffer, deleteImage } = require('../config/cloudinary');
+
+const uploadProof = async (files = []) => {
+  if (!files.length) return [];
+  assertCloudinaryConfigured();
+  const uploaded = [];
+  try {
+    for (const file of files) {
+      const result = await uploadBuffer(file.buffer);
+      uploaded.push({ url: result.secure_url, publicId: result.public_id });
+    }
+    return uploaded;
+  } catch (error) {
+    await Promise.allSettled(uploaded.map((proof) => deleteImage(proof.publicId)));
+    throw error;
+  }
+};
 
 // ─── Create Claim ─────────────────────────────────────────────────────────────
 // POST /api/claims (protected)
 const createClaim = async (req, res) => {
+  let proof = [];
   try {
     const { itemId, message } = req.body;
 
@@ -45,10 +64,21 @@ const createClaim = async (req, res) => {
     }
 
     // Create the claim
+    proof = await uploadProof(req.files);
     const claim = await Claim.create({
       item: itemId,
       claimedBy: req.user.id,
       message: message || '',
+      proof,
+    });
+
+    await Notification.create({
+      recipient: item.reportedBy,
+      type: 'claim_submitted',
+      title: 'New ownership claim',
+      message: `${req.user.name || 'A student'} submitted a claim for “${item.title}”.`,
+      claim: claim._id,
+      item: item._id,
     });
 
     console.log(`📋 New claim created by ${req.user.email} on item ${itemId}`);
@@ -59,6 +89,7 @@ const createClaim = async (req, res) => {
 
     res.status(201).json(populated);
   } catch (error) {
+    await Promise.allSettled(proof.map((file) => deleteImage(file.publicId)));
     if (error?.code === 11000) {
       return res.status(409).json({ message: 'You have already submitted a claim for this item.' });
     }
@@ -181,6 +212,17 @@ const updateClaimStatus = async (req, res) => {
       await claim.save();
       console.log(`❌ Claim rejected for item: "${claim.item.title}"`);
     }
+
+    await Notification.create({
+      recipient: claim.claimedBy,
+      type: status === 'approved' ? 'claim_approved' : 'claim_rejected',
+      title: status === 'approved' ? 'Claim approved' : 'Claim rejected',
+      message: status === 'approved'
+        ? `Your claim for “${claim.item.title}” was approved.`
+        : `Your claim for “${claim.item.title}” was rejected.`,
+      claim: claim._id,
+      item: claim.item._id,
+    });
 
     const updated = await Claim.findById(claim._id)
       .populate('item', 'title type status')

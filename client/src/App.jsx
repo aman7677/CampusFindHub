@@ -14,6 +14,7 @@ import ReportItem from './pages/ReportItem';
 import ItemDetail from './pages/ItemDetail';
 import Dashboard from './pages/Dashboard';
 import EditProfile from './pages/EditProfile';
+import Sightings from './pages/Sightings';
 
 // ─── Protected Route Wrapper ──────────────────────────────────────────────────
 // Redirects unauthenticated users to /login
@@ -44,6 +45,7 @@ const AppLayout = () => {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/items/:id" element={<ItemDetail />} />
+          <Route path="/sightings" element={<Sightings />} />
 
           {/* Protected Routes — require authentication */}
           <Route

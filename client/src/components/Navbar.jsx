@@ -4,6 +4,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 
 const Navbar = () => {
   const { user, isAuth, logout } = useAuth();
@@ -45,17 +46,19 @@ const Navbar = () => {
         <div className="flex items-center justify-between h-16">
           {/* ─── Logo ─────────────────────────────────────────────────────── */}
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200">
+            <div className="w-9 h-9 bg-[#142B4A] rounded-xl flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-200">
               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
             </div>
-            <span className="text-xl font-bold text-gradient">CampusFindHub</span>
+            <span className="text-xl font-bold tracking-tight text-[#142B4A]">Campus<span className="text-teal-500">Find</span>Hub</span>
           </Link>
 
           {/* ─── Right Side: Profile Dropdown or Auth Buttons ──────────────── */}
           <div className="hidden md:flex items-center gap-3">
             {isAuth ? (
+              <>
+              <NotificationBell />
               <div className="relative" ref={dropdownRef}>
                 {/* Profile Trigger Button */}
                 <button
@@ -69,7 +72,7 @@ const Navbar = () => {
                   aria-expanded={dropdownOpen}
                 >
                   {/* Avatar Initial */}
-                  <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0">
+                  <div className="w-8 h-8 bg-[#142B4A] rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0">
                     {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                   </div>
 
@@ -117,6 +120,10 @@ const Navbar = () => {
                         <span>Dashboard</span>
                       </Link>
 
+                      <Link to="/sightings" className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                        <span className="text-base">👀</span><span>Community Sightings</span>
+                      </Link>
+
                       {/* Report Item */}
                       <Link
                         to="/report"
@@ -155,6 +162,7 @@ const Navbar = () => {
                   </div>
                 )}
               </div>
+              </>
             ) : (
               <div className="flex items-center gap-2">
                 <Link to="/login" className="btn-secondary text-sm py-2 px-4">
@@ -206,6 +214,10 @@ const Navbar = () => {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                     </svg>
                     <span>Dashboard</span>
+                  </Link>
+
+                  <Link to="/sightings" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">
+                    <span className="text-base">👀</span><span>Community Sightings</span>
                   </Link>
 
                   <Link

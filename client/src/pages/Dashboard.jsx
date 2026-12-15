@@ -42,6 +42,8 @@ const Thumbnail = ({ src, alt }) => (
   </div>
 );
 
+const itemImage = (item) => item?.images?.[0]?.url || item?.image || null;
+
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
 const Dashboard = () => {
   const { user } = useAuth();
@@ -53,6 +55,9 @@ const Dashboard = () => {
   const [myClaims, setMyClaims] = useState([]);
   const [incomingClaims, setIncomingClaims] = useState([]); // claims ON my found items
   const [incomingInsights, setIncomingInsights] = useState([]); // information ON my lost items
+  const [notifications, setNotifications] = useState([]);
+  const [dashboardSummary, setDashboardSummary] = useState(null);
+  const [suggestedMatches, setSuggestedMatches] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
@@ -108,12 +113,26 @@ const Dashboard = () => {
     setIncomingInsights(res.data);
   };
 
+  const fetchNotifications = async () => {
+    const res = await api.get('/notifications');
+    setNotifications(res.data);
+  };
+
+  const fetchDashboardSummary = async () => {
+    const res = await api.get('/dashboard');
+    setDashboardSummary(res.data);
+  };
+
+  const fetchSuggestedMatches = async () => {
+    try { const res = await api.get('/ai/matches/mine'); setSuggestedMatches(res.data); } catch { setSuggestedMatches([]); }
+  };
+
   // Load all on mount
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const [mine] = await Promise.all([fetchMyItems(), fetchMyClaims(), fetchIncomingInsights()]);
+        const [mine] = await Promise.all([fetchMyItems(), fetchMyClaims(), fetchIncomingInsights(), fetchNotifications(), fetchDashboardSummary(), fetchSuggestedMatches()]);
         await fetchIncomingClaims(mine);
       } catch (err) {
         console.error('Dashboard load error:', err.message);
@@ -199,7 +218,7 @@ const Dashboard = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10">
+    <div className="min-h-screen bg-slate-50 py-10">
       <div className="container-main">
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
@@ -209,21 +228,31 @@ const Dashboard = () => {
               Welcome back, <span className="font-semibold text-gray-700">{user?.name}</span> 👋
             </p>
           </div>
-          <Link to="/report" className="btn-primary self-start sm:self-auto">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Report New Item
-          </Link>
+          <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+            <Link to="/report?type=lost" className="btn-primary">Report Lost Item</Link>
+            <Link to="/report?type=found" className="btn-secondary">Report Found Item</Link>
+          </div>
         </div>
 
         {/* ── Stats ──────────────────────────────────────────────────────── */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        {notifications.some((notification) => !notification.readAt) && (
+          <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-6">
+            <p className="text-sm font-bold text-blue-800 mb-2">Claim updates</p>
+            {notifications.filter((notification) => !notification.readAt).slice(0, 3).map((notification) => (
+              <button key={notification._id} type="button" className="block text-left w-full text-sm text-blue-700 hover:underline py-1" onClick={async () => { await api.patch(`/notifications/${notification._id}/read`); setNotifications((current) => current.map((item) => item._id === notification._id ? { ...item, readAt: new Date().toISOString() } : item)); }}>
+                {notification.message}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           {[
-            { label: 'Items Reported', value: myItems.length, icon: '📦' },
-            { label: 'Open Reports', value: myItems.filter((i) => i.status === 'open').length, icon: '🔍' },
-            { label: 'Claimed / Closed', value: myItems.filter((i) => i.status === 'claimed' || i.status === 'closed').length, icon: '✅' },
-            { label: 'Helpful Insights', value: incomingInsights.length, icon: '💡', highlight: incomingInsights.length > 0 },
+            { label: 'Lost Reports', value: dashboardSummary?.stats.lostReports ?? 0, icon: '🔴' },
+            { label: 'Found Reports', value: dashboardSummary?.stats.foundReports ?? 0, icon: '🟢' },
+            { label: 'Active Reports', value: dashboardSummary?.stats.activeReports ?? 0, icon: '🔍' },
+            { label: 'Successful Recoveries', value: dashboardSummary?.stats.successfulRecoveries ?? 0, icon: '✅', highlight: (dashboardSummary?.stats.successfulRecoveries ?? 0) > 0 },
+            { label: 'Pending Claims', value: dashboardSummary?.stats.pendingClaims ?? 0, icon: '⏳', highlight: (dashboardSummary?.stats.pendingClaims ?? 0) > 0 },
           ].map(({ label, value, icon, highlight }) => (
             <div
               key={label}
@@ -243,6 +272,27 @@ const Dashboard = () => {
         </div>
 
         {/* ── Tabs Card ──────────────────────────────────────────────────── */}
+        {dashboardSummary && (
+          <div className="grid lg:grid-cols-3 gap-4 mb-8">
+            <ActivityPanel title="Recent reports">
+              {dashboardSummary.recent.reports.map((report) => <Link key={report._id} to={`/items/${report._id}`} className="flex justify-between gap-3 text-sm py-2 border-b border-gray-50 last:border-0"><span className="truncate"><span className={report.type === 'lost' ? 'text-red-500' : 'text-green-600'}>{report.type}</span> · {report.title}</span><span className="text-xs text-gray-400">{report.status}</span></Link>)}
+            </ActivityPanel>
+            <ActivityPanel title="Recent claim activity">
+              {dashboardSummary.recent.claims.map((claim) => <Link key={claim._id} to={claim.item?._id ? `/items/${claim.item._id}` : '/dashboard'} className="flex justify-between gap-3 text-sm py-2 border-b border-gray-50 last:border-0"><span className="truncate">{claim.item?.title || 'Item claim'}</span><span className="text-xs text-gray-400">{claim.status}</span></Link>)}
+            </ActivityPanel>
+            <ActivityPanel title="Recent sightings">
+              {dashboardSummary.recent.sightings.map((sighting) => <Link key={sighting._id} to={sighting.item?._id ? `/items/${sighting.item._id}` : '/sightings'} className="block text-sm py-2 border-b border-gray-50 last:border-0 truncate">📍 {sighting.location} · {sighting.item?.title || 'Your report'}</Link>)}
+            </ActivityPanel>
+          </div>
+        )}
+
+        {suggestedMatches.length > 0 && (
+          <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-5 mb-8">
+            <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-indigo-900">AI suggested matches</h2><span className="text-xs text-indigo-600">Semantic similarity</span></div>
+            <div className="grid md:grid-cols-2 gap-3">{suggestedMatches.slice(0, 4).map((group) => group.matches.slice(0, 2).map((match) => <Link key={`${group.item._id}-${match._id}`} to={`/items/${match._id}`} className="bg-white rounded-xl p-3 hover:shadow-sm"><p className="text-xs text-gray-500 mb-1">For: {group.item.title}</p><p className="font-semibold text-gray-900 truncate">{match.title}</p><p className="text-xs text-indigo-600 mt-1">{Math.round((match.score || 0) * 100)}% match · {match.type}</p></Link>))}</div>
+          </div>
+        )}
+
         <div className="bg-white rounded-2xl border border-gray-100 shadow-md overflow-hidden">
           {/* Tab Headers */}
           <div className="flex border-b border-gray-100 overflow-x-auto">
@@ -313,7 +363,7 @@ const Dashboard = () => {
                         className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-gray-100 hover:bg-gray-50 transition-colors group"
                       >
                         <div className="flex items-center gap-4 flex-1 min-w-0">
-                          <Thumbnail src={item.image} alt={item.title} />
+                          <Thumbnail src={itemImage(item)} alt={item.title} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1 flex-wrap">
                               <h3 className="font-semibold text-gray-900 truncate">{item.title}</h3>
@@ -408,7 +458,7 @@ const Dashboard = () => {
                     {myClaims.map((claim) => (
                       <div key={claim._id}
                         className="flex items-center gap-4 p-4 rounded-xl border border-gray-100 hover:bg-gray-50 transition-colors">
-                        <Thumbnail src={claim.item?.image} alt={claim.item?.title} />
+                        <Thumbnail src={itemImage(claim.item)} alt={claim.item?.title} />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <h3 className="font-semibold text-gray-900 truncate">
@@ -495,7 +545,7 @@ const Dashboard = () => {
                             : 'border-gray-100 bg-gray-50/30'
                         }`}>
                         <div className="flex items-start gap-4">
-                          <Thumbnail src={claim.item?.image} alt={claim.item?.title} />
+                          <Thumbnail src={itemImage(claim.item)} alt={claim.item?.title} />
 
                           <div className="flex-1 min-w-0">
                             {/* Item title */}
@@ -529,6 +579,15 @@ const Dashboard = () => {
                               </div>
                             ) : (
                               <p className="text-xs text-gray-400 italic mb-3">No message provided.</p>
+                            )}
+
+                            {claim.proof?.length > 0 && (
+                              <div className="mb-3">
+                                <p className="text-xs text-gray-400 font-semibold uppercase tracking-wide mb-2">Supporting proof</p>
+                                <div className="flex gap-2 flex-wrap">
+                                  {claim.proof.map((proof) => <a key={proof.publicId} href={proof.url} target="_blank" rel="noreferrer"><img src={proof.url} alt="Claim proof" className="w-16 h-16 rounded-lg object-cover border border-gray-200" /></a>)}
+                                </div>
+                              </div>
                             )}
 
                             <p className="text-xs text-gray-400 mb-3">
@@ -636,6 +695,13 @@ const Dashboard = () => {
 };
 
 // ─── Empty State Helper ────────────────────────────────────────────────────────
+const ActivityPanel = ({ title, children }) => (
+  <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+    <h2 className="font-bold text-gray-900 mb-3">{title}</h2>
+    {children || <p className="text-sm text-gray-400">No recent activity.</p>}
+  </div>
+);
+
 const EmptyState = ({ icon, title, desc, action }) => (
   <div className="text-center py-16">
     <div className="text-5xl mb-4">{icon}</div>

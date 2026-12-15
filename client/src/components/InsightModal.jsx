@@ -7,10 +7,12 @@ const InsightModal = ({ item, onClose, onSuccess }) => {
   const [form, setForm] = useState({
     location: '',
     seenAt: new Date().toISOString().split('T')[0],
+    seenTime: '',
     message: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [image, setImage] = useState(null);
 
   useEffect(() => {
     const onKeyDown = (event) => event.key === 'Escape' && onClose();
@@ -23,7 +25,11 @@ const InsightModal = ({ item, onClose, onSuccess }) => {
     setLoading(true);
     setError('');
     try {
-      await api.post('/insights', { itemId: item._id, ...form });
+      const payload = new FormData();
+      payload.append('itemId', item._id);
+      Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+      if (image) payload.append('images', image);
+      await api.post('/insights', payload);
       onSuccess();
     } catch (err) {
       setError(err.response?.data?.message || 'Could not share your information.');
@@ -44,6 +50,10 @@ const InsightModal = ({ item, onClose, onSuccess }) => {
             <h2 className="text-xl font-bold text-gray-900">Share information</h2>
             <p className="text-sm text-gray-500 mt-0.5">Help locate “{item.title}”</p>
           </div>
+          <div>
+            <label htmlFor="insight-time" className="label">Approximate time</label>
+            <input id="insight-time" type="time" required className="input" value={form.seenTime} onChange={(event) => setForm({ ...form, seenTime: event.target.value })} />
+          </div>
           <button onClick={onClose} className="p-2 rounded-xl hover:bg-gray-100" aria-label="Close insight form">✕</button>
         </div>
 
@@ -52,6 +62,10 @@ const InsightModal = ({ item, onClose, onSuccess }) => {
             <label htmlFor="insight-location" className="label">Where did you see or find it?</label>
             <input id="insight-location" required maxLength={200} className="input" placeholder="e.g. Library entrance, Block B" value={form.location}
               onChange={(event) => setForm({ ...form, location: event.target.value })} />
+          </div>
+          <div>
+            <label htmlFor="insight-image" className="label">Photo <span className="text-gray-400 font-normal">(optional)</span></label>
+            <input id="insight-image" type="file" accept=".jpg,.jpeg,.png,.webp" className="input" onChange={(event) => setImage(event.target.files?.[0] || null)} />
           </div>
           <div>
             <label htmlFor="insight-date" className="label">When?</label>

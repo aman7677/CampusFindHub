@@ -6,6 +6,7 @@ import api from '../api/axios';
 
 const ClaimModal = ({ item, onClose, onSuccess }) => {
   const [message, setMessage] = useState('');
+  const [proof, setProof] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -33,10 +34,11 @@ const ClaimModal = ({ item, onClose, onSuccess }) => {
     setError('');
 
     try {
-      await api.post('/claims', {
-        itemId: item._id,
-        message,
-      });
+      const payload = new FormData();
+      payload.append('itemId', item._id);
+      payload.append('message', message);
+      proof.forEach((file) => payload.append('images', file));
+      await api.post('/claims', payload);
 
       console.log(`✅ Claim submitted for item: ${item.title}`);
       onSuccess(); // Notify parent to refresh/update UI
@@ -66,6 +68,12 @@ const ClaimModal = ({ item, onClose, onSuccess }) => {
           <div>
             <h2 className="text-xl font-bold text-gray-900">Submit a Claim</h2>
             <p className="text-sm text-gray-500 mt-0.5">Tell us why this item belongs to you</p>
+          </div>
+
+          <div>
+            <label htmlFor="claim-proof" className="label">Supporting proof <span className="text-gray-400 font-normal">(optional, up to 5 images)</span></label>
+            <input id="claim-proof" type="file" multiple accept=".jpg,.jpeg,.png,.webp" className="input" onChange={(event) => setProof(Array.from(event.target.files || []).slice(0, 5))} />
+            <p className="text-xs text-gray-400 mt-1">Upload photos or documents that help verify ownership. Maximum 5 MB each.</p>
           </div>
           <button
             onClick={onClose}

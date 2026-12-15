@@ -12,6 +12,15 @@ const api = axios.create({
   },
 });
 
+// Let the browser set the multipart boundary for image uploads.
+api.interceptors.request.use((config) => {
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
+    delete config.headers['content-type'];
+  }
+  return config;
+});
+
 // ─── Response Interceptor ─────────────────────────────────────────────────────
 // Handle 401 Unauthorized globally (expired/invalid token)
 api.interceptors.response.use(

@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
-const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Other'];
+const CATEGORIES = ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Accessories', 'Personal Belongings', 'Education', 'Other'];
 
 const ReportItem = () => {
   const navigate = useNavigate();
@@ -17,7 +17,7 @@ const ReportItem = () => {
     title: '',
     description: '',
     category: 'Other',
-    type: 'lost',
+    type: new URLSearchParams(window.location.search).get('type') === 'found' ? 'found' : 'lost',
     location: '',
     date: new Date().toISOString().split('T')[0], // Today's date as default
     image: '',
@@ -25,25 +25,57 @@ const ReportItem = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [selectedImages, setSelectedImages] = useState([]);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [suggestedCategory, setSuggestedCategory] = useState('');
+  const [suggestingCategory, setSuggestingCategory] = useState(false);
+
+  const handleImageChange = (e) => {
+    const files = Array.from(e.target.files || []);
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const invalid = files.find((file) => !allowedTypes.includes(file.type));
+    const tooLarge = files.find((file) => file.size > 5 * 1024 * 1024);
+    if (invalid) return setError('Only JPG, JPEG, PNG, and WEBP images are allowed.');
+    if (tooLarge) return setError('Each image must be 5 MB or smaller.');
+    if (files.length > 5) return setError('You can upload up to 5 images.');
+    setSelectedImages(files);
+    setError('');
+  };
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (error) setError('');
   };
 
+  const suggestItemCategory = async () => {
+    if (!formData.title.trim()) return setError('Enter an item title before asking AI to suggest a category.');
+    setSuggestingCategory(true);
+    try {
+      const response = await api.post('/ai/categorize', { title: formData.title, description: formData.description });
+      setSuggestedCategory(response.data.category);
+    } catch (err) {
+      setError(err.response?.data?.message || 'AI category suggestion is unavailable.');
+    } finally { setSuggestingCategory(false); }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setUploadProgress(0);
 
     try {
-      const payload = {
-        ...formData,
-        // Only include image if URL is provided
-        image: formData.image.trim() || null,
-      };
+      const payload = new FormData();
+      Object.entries(formData).forEach(([key, value]) => {
+        if (key !== 'image') payload.append(key, value);
+      });
+      selectedImages.forEach((file) => payload.append('images', file));
 
-      const response = await api.post('/items', payload);
+      const response = await api.post('/items', payload, {
+        onUploadProgress: (event) => {
+          if (event.total) setUploadProgress(Math.round((event.loaded * 100) / event.total));
+        },
+      });
       console.log(`✅ Item reported: "${response.data.title}"`);
 
       setSuccess(true);
@@ -62,7 +94,7 @@ const ReportItem = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10">
+    <div className="min-h-screen bg-slate-50 py-10">
       <div className="container-main max-w-2xl">
         {/* ─── Page Header ────────────────────────────────────────────────── */}
         <div className="mb-8">
@@ -178,6 +210,10 @@ const ReportItem = () => {
                 placeholder="Describe the item — color, brand, distinguishing features..."
                 className="input resize-none"
               />
+              <button type="button" onClick={suggestItemCategory} disabled={suggestingCategory} className="mt-2 text-sm text-blue-600 hover:underline disabled:opacity-50">
+                {suggestingCategory ? 'Suggesting category...' : '✨ Suggest category with AI'}
+              </button>
+              {suggestedCategory && <span className="ml-3 text-xs text-green-700 bg-green-50 px-2 py-1 rounded-full">Suggested: {suggestedCategory} <button type="button" className="font-semibold underline ml-1" onClick={() => { setFormData({ ...formData, category: suggestedCategory }); setSuggestedCategory(''); }}>Apply</button></span>}
             </div>
 
             {/* Location */}
@@ -217,21 +253,34 @@ const ReportItem = () => {
               />
             </div>
 
-            {/* Image URL */}
+            {/* Images */}
             <div>
-              <label htmlFor="item-image" className="label">
-                Image URL <span className="text-gray-400 font-normal">(optional)</span>
+              <label htmlFor="item-images" className="label">
+                Item Images <span className="text-gray-400 font-normal">(optional, up to 5)</span>
               </label>
               <input
-                id="item-image"
-                type="url"
-                name="image"
-                value={formData.image}
-                onChange={handleChange}
-                placeholder="https://example.com/image.jpg"
+                id="item-images"
+                type="file"
+                name="images"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                multiple
+                onChange={handleImageChange}
                 className="input"
               />
-              <p className="text-xs text-gray-400 mt-1.5">Paste a direct image URL. A photo helps others identify the item.</p>
+              <p className="text-xs text-gray-400 mt-1.5">JPG, PNG, or WEBP. Maximum 5 MB per image.</p>
+              {selectedImages.length > 0 && (
+                <div className="grid grid-cols-3 gap-3 mt-3">
+                  {selectedImages.map((file) => (
+                    <img key={`${file.name}-${file.lastModified}`} src={URL.createObjectURL(file)} alt={file.name} className="h-24 w-full rounded-lg object-cover" />
+                  ))}
+                </div>
+              )}
+              {loading && selectedImages.length > 0 && (
+                <div className="mt-3" aria-live="polite">
+                  <div className="flex justify-between text-xs text-gray-500 mb-1"><span>Uploading images...</span><span>{uploadProgress}%</span></div>
+                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-blue-600 transition-all" style={{ width: `${uploadProgress}%` }} /></div>
+                </div>
+              )}
             </div>
 
             {/* Submit Button */}

@@ -23,11 +23,21 @@ const insightSchema = new mongoose.Schema({
     type: Date,
     required: true,
   },
+  seenTime: {
+    type: String,
+    required: [true, 'Approximate sighting time is required.'],
+    trim: true,
+    maxlength: 10,
+  },
   message: {
     type: String,
     required: [true, 'Please share a short description of what you know.'],
     trim: true,
     maxlength: 1000,
+  },
+  image: {
+    url: { type: String, default: null },
+    publicId: { type: String, default: null },
   },
   createdAt: {
     type: Date,

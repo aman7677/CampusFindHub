@@ -37,6 +37,45 @@ const ItemDetail = () => {
   const [showInsightModal, setShowInsightModal] = useState(false);
   const [insightSuccess, setInsightSuccess] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState('');
+
+  const canManageImages = isAuth && item && (item.reportedBy?._id === user?._id || item.reportedBy === user?._id || user?.role === 'admin');
+
+  const handleAddImages = async (event) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (files.some((file) => !allowed.includes(file.type))) return setImageError('Only JPG, JPEG, and WEBP images are allowed.');
+    if (files.some((file) => file.size > 5 * 1024 * 1024)) return setImageError('Each image must be 5 MB or smaller.');
+    const formData = new FormData();
+    files.forEach((file) => formData.append('images', file));
+    setImageBusy(true);
+    setImageError('');
+    try {
+      const response = await api.post(`/items/${id}/images`, formData);
+      setItem(response.data);
+      event.target.value = '';
+    } catch (err) {
+      setImageError(err.response?.data?.message || 'Could not upload images.');
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const handleDeleteImage = async (imageId) => {
+    if (!window.confirm('Delete this uploaded image?')) return;
+    setImageBusy(true);
+    setImageError('');
+    try {
+      const response = await api.delete(`/items/${id}/images/${imageId}`);
+      setItem(response.data);
+    } catch (err) {
+      setImageError(err.response?.data?.message || 'Could not delete image.');
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   // ─── Fetch Item Details ───────────────────────────────────────────────────
   const fetchItem = async () => {
@@ -129,7 +168,7 @@ const ItemDetail = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10">
+    <div className="min-h-screen bg-slate-50 py-10">
       <div className="container-main max-w-4xl">
         {/* ─── Back Button ────────────────────────────────────────────────── */}
         <button
@@ -145,19 +184,38 @@ const ItemDetail = () => {
         <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden animate-fadeIn">
           {/* ─── Image Section ───────────────────────────────────────────── */}
           <div className="relative h-72 bg-gradient-to-br from-gray-100 to-gray-200">
-            {item.image ? (
-              <img
-                src={item.image}
-                alt={item.title}
-                className="w-full h-full object-cover"
-                onError={(e) => { e.target.style.display = 'none'; }}
-              />
+            {(item.images?.length || item.image) ? (
+              <div className="w-full h-full grid grid-cols-2 gap-2 p-2">
+                {(item.images?.length ? item.images : [{ url: item.image }]).map((image, index) => (
+                  <img key={image.publicId || image.url || index} src={image.url} alt={`${item.title} ${index + 1}`} className="w-full h-full min-h-40 object-cover rounded-lg" onError={(e) => { e.target.style.display = 'none'; }} />
+                ))}
+              </div>
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-300">
                 <svg className="w-16 h-16 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <p className="text-sm font-medium">No image provided</p>
+              </div>
+            )}
+
+            {canManageImages && (
+              <div className="absolute bottom-3 left-3 right-3 bg-white/95 rounded-xl p-3 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-gray-700 cursor-pointer">
+                    {imageBusy ? 'Updating images...' : '+ Add images'}
+                    <input type="file" accept=".jpg,.jpeg,.png,.webp" multiple className="hidden" onChange={handleAddImages} disabled={imageBusy || (item.images?.length || 0) >= 5} />
+                  </label>
+                  <span className="text-xs text-gray-400">{item.images?.length || 0}/5</span>
+                </div>
+                {item.images?.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {item.images.map((image) => (
+                      <button key={image._id} type="button" onClick={() => handleDeleteImage(image._id)} disabled={imageBusy} className="text-xs text-red-600 hover:underline disabled:opacity-50">Delete image</button>
+                    ))}
+                  </div>
+                )}
+                {imageError && <p className="text-xs text-red-600 mt-1">{imageError}</p>}
               </div>
             )}
 
@@ -343,6 +401,10 @@ const ItemDetail = () => {
                       💡 I have information
                     </button>
                   )}
+
+                  <Link to={`/sightings?itemId=${item._id}`} className="block text-center text-sm text-blue-600 hover:underline">
+                    View community sightings
+                  </Link>
 
                   {insightSuccess && (
                     <div className="bg-green-50 border border-green-200 rounded-xl p-4">

@@ -45,12 +45,17 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50 flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-md animate-slideUp">
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-12 lg:py-16">
+      <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-6 items-stretch animate-slideUp">
+        <div className="hidden lg:flex rounded-3xl bg-[#142B4A] text-white p-10 flex-col justify-between overflow-hidden relative">
+          <div className="relative z-10"><p className="text-teal-300 font-semibold tracking-wide text-sm uppercase">CampusFindHub</p><h2 className="text-4xl font-bold tracking-tight mt-5 leading-tight">Find what matters.<br />Return what’s found.</h2><p className="text-slate-300 mt-5 max-w-sm leading-relaxed">A trusted campus network for reporting, discovering and reconnecting students with lost belongings.</p></div>
+          <div className="relative z-10 flex items-center gap-3 text-sm text-slate-300"><span className="w-2 h-2 rounded-full bg-teal-400"></span> Secure student access</div>
+          <div className="absolute -right-20 -bottom-24 w-72 h-72 rounded-full border-[40px] border-teal-400/20"></div>
+        </div>
         {/* ─── Card ───────────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
           {/* Header Gradient Bar */}
-          <div className="h-2 bg-gradient-to-r from-blue-600 to-indigo-600"></div>
+          <div className="h-1.5 bg-teal-500"></div>
 
           <div className="p-8">
             {/* Logo + Title */}

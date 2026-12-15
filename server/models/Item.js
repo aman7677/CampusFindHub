@@ -20,7 +20,7 @@ const itemSchema = new mongoose.Schema({
   // Category for filtering and organization
   category: {
     type: String,
-    enum: ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Other'],
+    enum: ['Electronics', 'Books', 'ID Card', 'Keys', 'Bag', 'Clothing', 'Accessories', 'Personal Belongings', 'Education', 'Other'],
     default: 'Other',
   },
 
@@ -55,6 +55,27 @@ const itemSchema = new mongoose.Schema({
   image: {
     type: String,
     default: null,
+  },
+
+  // Cloudinary-backed images. `image` above remains as a backwards-compatible thumbnail.
+  images: [{
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+  }],
+
+  // Gemini embedding used by Atlas Vector Search. It is optional so reports
+  // remain usable if Gemini is unavailable during creation.
+  embedding: {
+    type: [Number],
+    select: false,
+  },
+  embeddingTextHash: {
+    type: String,
+    select: false,
+  },
+  embeddingModel: {
+    type: String,
+    select: false,
   },
 
   // Reference to the user who reported this item
