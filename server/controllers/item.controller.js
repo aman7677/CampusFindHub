@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const { assertCloudinaryConfigured, uploadBuffer, deleteImage } = require('../config/cloudinary');
 const Notification = require('../models/Notification');
 const { ensureItemEmbedding, findPotentialMatches, notifyPotentialMatches, suggestCategory } = require('../services/item-ai.service');
+const { buildTextSearch } = require('../utils/searchTerms');
 
 const publicReporterFields = 'name';
 const editableItemFields = ['title', 'description', 'category', 'location', 'date', 'image'];
@@ -42,10 +43,7 @@ const getAllItems = async (req, res) => {
 
     // Search by title or description using case-insensitive regex
     if (search) {
-      filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-      ];
+      filter.$or = buildTextSearch(search);
     }
 
     // Filter by category

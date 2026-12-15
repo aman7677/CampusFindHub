@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Item = require('../models/Item');
 const { embedText, embeddingModel } = require('../config/ai');
 const { suggestCategory, vectorSearch, findPotentialMatches, ensureItemEmbedding } = require('../services/item-ai.service');
+const { buildTextSearch } = require('../utils/searchTerms');
 
 const searchItems = async (req, res) => {
   const { q, category, location, type, status, fromDate, toDate, limit = 20 } = req.query;
@@ -12,7 +13,7 @@ const searchItems = async (req, res) => {
     if (results.length) return res.status(200).json({ mode: 'semantic', model: embeddingModel, results });
     // A newly enabled index can be healthy but contain no embedded legacy reports yet.
     // Return legitimate keyword matches instead of presenting an empty/error screen.
-    const fallbackFilter = { $or: [{ title: { $regex: q, $options: 'i' } }, { description: { $regex: q, $options: 'i' } }, { location: { $regex: q, $options: 'i' } }] };
+    const fallbackFilter = { $or: buildTextSearch(q) };
     if (category) fallbackFilter.category = category;
     if (type) fallbackFilter.type = type;
     if (status) fallbackFilter.status = status;
@@ -21,7 +22,7 @@ const searchItems = async (req, res) => {
     return res.status(200).json({ mode: 'keyword-fallback', warning: 'No indexed semantic matches were found yet.', results: fallbackResults });
   } catch (error) {
     console.warn(`Semantic search unavailable: ${error.message}`);
-    const filter = { $or: [{ title: { $regex: q, $options: 'i' } }, { description: { $regex: q, $options: 'i' } }, { location: { $regex: q, $options: 'i' } }] };
+    const filter = { $or: buildTextSearch(q) };
     if (category) filter.category = category;
     if (type) filter.type = type;
     if (status) filter.status = status;
