@@ -35,4 +35,17 @@ const markAllNotificationsRead = async (req, res) => {
   }
 };
 
-module.exports = { getMyNotifications, markNotificationRead, markAllNotificationsRead };
+const deleteNotification = async (req, res) => {
+  try {
+    const notification = await Notification.findOneAndDelete({
+      _id: req.params.id,
+      recipient: req.user.id,
+    });
+    if (!notification) return res.status(404).json({ message: 'Notification not found.' });
+    res.status(200).json({ message: 'Notification cleared.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to clear notification.' });
+  }
+};
+
+module.exports = { getMyNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification };
