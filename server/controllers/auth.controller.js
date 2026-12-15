@@ -4,6 +4,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { assertCloudinaryConfigured, uploadBuffer, deleteImage } = require('../config/cloudinary');
 
 const authCookieOptions = {
   httpOnly: true,
@@ -21,6 +22,7 @@ const generateToken = (user) => {
       name: user.name,
       email: user.email,
       role: user.role,
+      profilePicture: user.profilePicture,
     },
     process.env.JWT_SECRET,
     { expiresIn: '7d' } // Token valid for 7 days
@@ -70,6 +72,7 @@ const register = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+      profilePicture: user.profilePicture,
       },
     });
   } catch (error) {
@@ -114,6 +117,7 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profilePicture: user.profilePicture,
       },
     });
   } catch (error) {
@@ -123,13 +127,15 @@ const login = async (req, res) => {
 };
 
 // GET /api/auth/me
-const getCurrentUser = (req, res) => {
+const getCurrentUser = async (req, res) => {
+  const user = await User.findById(req.user.id).select('name email role profilePicture');
   res.status(200).json({
     user: {
-      id: req.user.id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role,
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      profilePicture: user.profilePicture,
     },
   });
 };
@@ -180,6 +186,14 @@ const updateProfile = async (req, res) => {
       user.password = await bcrypt.hash(newPassword, salt);
     }
 
+    if (req.files?.[0]) {
+      assertCloudinaryConfigured();
+      const uploaded = await uploadBuffer(req.files[0].buffer, { folder: 'campusfindhub/profiles' });
+      const oldPublicId = user.profilePicture?.publicId;
+      user.profilePicture = { url: uploaded.secure_url, publicId: uploaded.public_id };
+      if (oldPublicId) await deleteImage(oldPublicId);
+    }
+
     await user.save();
 
     // Re-issue JWT cookie with updated user info
@@ -195,6 +209,7 @@ const updateProfile = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profilePicture: user.profilePicture,
       },
     });
   } catch (error) {

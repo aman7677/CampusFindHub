@@ -34,6 +34,11 @@ const userSchema = new mongoose.Schema({
     default: 'student',
   },
 
+  profilePicture: {
+    url: { type: String, default: null },
+    publicId: { type: String, default: null },
+  },
+
   // Timestamp of account creation
   createdAt: {
     type: Date,

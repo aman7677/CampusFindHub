@@ -15,6 +15,9 @@ const EditProfile = () => {
   const [nameLoading, setNameLoading] = useState(false);
   const [nameSuccess, setNameSuccess] = useState('');
   const [nameError, setNameError] = useState('');
+  const [profileImage, setProfileImage] = useState(null);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState('');
 
   // Password form state
   const [passwords, setPasswords] = useState({
@@ -47,6 +50,28 @@ const EditProfile = () => {
       setNameError(err.response?.data?.message || 'Failed to update name.');
     } finally {
       setNameLoading(false);
+    }
+  };
+
+  const handleProfileImageChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return setImageError('Only JPG, PNG, and WEBP images are allowed.');
+    if (file.size > 5 * 1024 * 1024) return setImageError('Profile image must be 5 MB or smaller.');
+    setProfileImage(URL.createObjectURL(file));
+    setImageError('');
+    const payload = new FormData();
+    payload.append('images', file);
+    setImageLoading(true);
+    try {
+      const response = await api.put('/auth/profile', payload);
+      updateUser(response.data.user);
+    } catch (err) {
+      setImageError(err.response?.data?.message || 'Could not upload profile picture.');
+      setProfileImage(null);
+    } finally {
+      setImageLoading(false);
+      event.target.value = '';
     }
   };
 
@@ -109,8 +134,15 @@ const EditProfile = () => {
 
         {/* Profile Card Header */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-6 flex items-center gap-4">
-          <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-md">
-            {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+          <div className="relative group">
+            <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-md overflow-hidden">
+              {user?.profilePicture?.url ? <img src={user.profilePicture.url} alt={user.name} className="w-full h-full object-cover" /> : (user?.name?.charAt(0)?.toUpperCase() || 'U')}
+            </div>
+            <label htmlFor="profile-picture-upload" className="absolute -right-2 -bottom-2 w-8 h-8 rounded-full bg-teal-500 text-white flex items-center justify-center shadow-md cursor-pointer hover:bg-teal-600 transition-colors" title="Change profile picture">
+              {imageLoading ? <span className="spinner w-4 h-4 border-white border-t-transparent" /> : '+'}
+              <input id="profile-picture-upload" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" className="hidden" onChange={handleProfileImageChange} disabled={imageLoading} />
+            </label>
+            {profileImage && !user?.profilePicture?.url && <img src={profileImage} alt="Preview" className="hidden" />}
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-bold text-gray-900 truncate">{user?.name}</h2>
@@ -121,6 +153,7 @@ const EditProfile = () => {
               </span>
             </div>
           </div>
+          {imageError && <p className="text-sm text-red-600 mt-3">{imageError}</p>}
         </div>
 
         {/* Section 1: Change Name */}

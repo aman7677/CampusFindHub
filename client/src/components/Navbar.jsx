@@ -72,8 +72,8 @@ const Navbar = () => {
                   aria-expanded={dropdownOpen}
                 >
                   {/* Avatar Initial */}
-                  <div className="w-8 h-8 bg-[#142B4A] rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0">
-                    {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+                  <div className="w-8 h-8 bg-[#142B4A] rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0 overflow-hidden">
+                    {user?.profilePicture?.url ? <img src={user.profilePicture.url} alt={user.name} className="w-full h-full object-cover" /> : (user?.name?.charAt(0)?.toUpperCase() || 'U')}
                   </div>
 
                   {/* Name */}
