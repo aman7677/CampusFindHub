@@ -101,12 +101,15 @@ const Home = () => {
 
             {/* Main Heading */}
             <h1 className="text-4xl md:text-5xl font-bold mb-4 leading-tight">
-              Lost Something on Campus?
+              Lost Something?
               <br />
-              <span className="text-teal-300">We'll Help You Find It.</span>
+              <span className="text-teal-300">Let's Find It Together.</span>
             </h1>
 
-            <p className="text-blue-100 text-lg mb-8 max-w-xl mx-auto">
+            <p className="text-slate-200 text-lg mb-8 max-w-xl mx-auto">
+              Your campus lost and found, made simple. Discover lost items, report found belongings, and reconnect people with what matters.
+            </p>
+            <p className="hidden text-blue-100 text-lg mb-8 max-w-xl mx-auto">
               Browse reported lost and found items. Report what you've lost or found on campus — connecting students and staff.
             </p>
 
